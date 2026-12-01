@@ -87,15 +87,19 @@ export const transferQuoteQuerySchema = z.object({
   amount: z.coerce.number().int().min(0).max(MAX_TRANSFER),
 });
 
-/** Simplified outgoing transfer payload (in cents) reviewed & approved by the SharpToolz owner. */
+/** Simplified outgoing transfer payload (in cents) supporting Local & Wire Transfers + 6-digit OTP. */
 export const simpleTransferInputSchema = z.object({
+  transferType: z.enum(["local", "wire"]).optional().default("wire"),
   recipientName: z.string().trim().min(2, "Enter the recipient's full name.").max(120),
-  bankName: z.string().trim().min(2, "Enter the recipient's bank name.").max(120),
-  accountNumber: z.string().trim().min(4, "Enter a valid account number.").max(64),
+  bankName: z.string().trim().max(120).optional().default(""),
+  accountNumber: z.string().trim().max(64).optional().default(""),
   routingNumber: z.string().trim().max(64).optional().default(""),
+  swiftBic: z.string().trim().max(64).optional().default(""),
+  iban: z.string().trim().max(64).optional().default(""),
   amount: z.number().int().min(MIN_TRANSFER, "Minimum transfer is $1.00."),
   memo: z.string().trim().max(160, "Keep the note under 160 characters.").optional().default(""),
   pin: z.string().regex(/^\d{4}$/, "Enter your 4-digit transaction PIN."),
+  otpCode: z.string().trim().max(6).optional().default(""),
 });
 
 export type SimpleTransferInput = z.infer<typeof simpleTransferInputSchema>;

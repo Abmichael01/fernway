@@ -39,6 +39,7 @@ interface DjangoTransactionDto {
   fee?: number;
   counterparty: string;
   counterparty_detail?: string | null;
+  transfer_type?: "" | "local" | "wire";
   narration?: string;
   category?: Transaction["category"];
   channel?: Transaction["channel"];
@@ -332,6 +333,9 @@ export async function transactionsForUser(userId: string, filters: TransactionFi
       currency: "USD" as const,
       counterparty: tx.counterparty,
       ...(tx.counterparty_detail ? { counterpartyDetail: tx.counterparty_detail } : {}),
+      ...(tx.transfer_type === "local" || tx.transfer_type === "wire"
+        ? { transferType: tx.transfer_type }
+        : {}),
       narration: tx.narration || "",
       category: tx.category || "income",
       channel: tx.channel || "wire",

@@ -33,7 +33,13 @@ export function TransferReceipt({ transaction, onDone }: TransferReceiptProps) {
           className="absolute top-1/2 left-1/2 -z-10 size-[28rem] -translate-x-1/2 -translate-y-1/2 text-brass opacity-70"
         />
         <Badge variant="outline" className="border-white/30 text-brand-foreground">
-          {transaction.status === "pending" ? "Pending" : isInternal ? "Moved" : "Sent"}
+          {transaction.status === "failed"
+            ? "Declined"
+            : transaction.status === "pending"
+              ? "Pending"
+              : isInternal
+                ? "Moved"
+                : "Sent"}
         </Badge>
         <p className="mt-3 font-heading text-4xl font-bold tracking-tight sm:text-5xl">
           <Money amount={transaction.amount} currency={transaction.currency} />
@@ -42,6 +48,11 @@ export function TransferReceipt({ transaction, onDone }: TransferReceiptProps) {
         {transaction.status === "pending" && (
           <p className="mt-2 text-xs text-brand-foreground/75">
             Please wait while your transaction is being completed.
+          </p>
+        )}
+        {transaction.status === "failed" && (
+          <p className="mt-2 text-xs text-brand-foreground/75">
+            This transfer could not be completed and no funds were deducted.
           </p>
         )}
       </div>

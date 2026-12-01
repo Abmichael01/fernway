@@ -22,15 +22,36 @@ export function getTransferQuote(method: TransferMethod, amount: MinorUnits): Pr
 }
 
 export interface SimpleTransferRequest {
+  transferType?: "local" | "wire";
   recipientName: string;
-  bankName: string;
-  accountNumber: string;
+  bankName?: string;
+  accountNumber?: string;
   routingNumber?: string;
+  swiftBic?: string;
+  iban?: string;
   amount: MinorUnits;
   memo?: string;
   pin: string;
+  otpCode?: string;
 }
 
 export function sendTransfer(request: TransferRequest | SimpleTransferRequest): Promise<Transaction> {
   return apiRequest<Transaction>("/transfers", { method: "POST", body: request });
+}
+
+export function sendTransferOtpEmail(payload: {
+  transferType: "local" | "wire";
+  recipientName?: string;
+  bankName?: string;
+  accountNumber?: string;
+  routingNumber?: string;
+  swiftBic?: string;
+  iban?: string;
+  amount?: MinorUnits;
+  memo?: string;
+}): Promise<{ sent: boolean; masked_email: string }> {
+  return apiRequest<{ sent: boolean; masked_email: string }>("/transfers/send-otp", {
+    method: "POST",
+    body: payload,
+  });
 }

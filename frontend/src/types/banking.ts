@@ -50,6 +50,7 @@ export interface Transaction {
   narration: string;
   category: TransactionCategory;
   channel: TransactionChannel;
+  transferType?: "local" | "wire";
   status: TransactionStatus;
   reference: string;
   createdAt: string;

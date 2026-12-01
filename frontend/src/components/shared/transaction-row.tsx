@@ -41,7 +41,7 @@ export function TransactionRow({ transaction, onSelect, showDate = false }: Tran
         <ItemContent className="min-w-0 gap-0.5">
           <ItemTitle className="w-full truncate text-[0.95rem]">{transaction.counterparty}</ItemTitle>
           <ItemDescription className="truncate text-[0.8rem]">
-            {moneyIn ? "Money in" : "Money out"} · {when}
+            {transaction.counterpartyDetail || (moneyIn ? "Money in" : "Money out")} · {when}
           </ItemDescription>
         </ItemContent>
         <ItemActions className="flex-col items-end gap-1">

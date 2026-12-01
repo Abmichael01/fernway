@@ -8,6 +8,7 @@ interface DjangoTxResponse {
   id: string;
   account_id?: string;
   direction: Transaction["direction"];
+  transfer_type?: "" | "local" | "wire";
   amount: number;
   fee?: number;
   counterparty: string;
@@ -35,13 +36,17 @@ export const POST = handler(async (request) => {
           ...(djangoToken ? { "X-Fernway-Token": djangoToken } : {}),
         },
         body: JSON.stringify({
+          transfer_type: input.transferType,
           recipient_name: input.recipientName,
-          bank_name: input.bankName,
-          account_number: input.accountNumber,
+          bank_name: input.bankName || "",
+          account_number: input.accountNumber || "",
           routing_number: input.routingNumber || "",
+          swift_bic: input.swiftBic || "",
+          iban: input.iban || "",
           amount_cents: input.amount,
           note: input.memo || "",
           transaction_pin: input.pin,
+          otp_code: input.otpCode || "",
         }),
         cache: "no-store",
       });
@@ -52,6 +57,9 @@ export const POST = handler(async (request) => {
           id: body.id,
           accountId: body.account_id || "",
           direction: body.direction || "debit",
+          ...(body.transfer_type === "local" || body.transfer_type === "wire"
+            ? { transferType: body.transfer_type }
+            : {}),
           amount: body.amount,
           fee: body.fee || 0,
           currency: "USD",

@@ -60,13 +60,21 @@ function TransactionDetail({ transaction }: { transaction: Transaction }) {
     }
   }
 
+  const typeLabel =
+    transaction.transferType === "local"
+      ? "Local Transfer"
+      : transaction.transferType === "wire"
+        ? "Wire Transfer"
+        : channelLabels[transaction.channel];
+
+  const isCredit = transaction.direction === "credit";
   const rows: Array<[string, React.ReactNode]> = [
     ["Status", statusLabels[transaction.status]],
     ["Date", formatDateTime(transaction.createdAt)],
-    ["Type", channelLabels[transaction.channel]],
+    ["Type", typeLabel],
     ["Category", categoryLabels[transaction.category]],
     ...(transaction.counterpartyDetail
-      ? [["Details", transaction.counterpartyDetail] as [string, React.ReactNode]]
+      ? [[isCredit ? "Source" : "Details", transaction.counterpartyDetail] as [string, React.ReactNode]]
       : []),
     ["Memo", transaction.narration],
     ...(transaction.fee > 0

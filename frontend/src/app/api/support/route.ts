@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDjangoSessionToken, getPreviewOverrides } from "@/server/auth/session";
-import { getSharpToolzApiBases } from "@/server/sharptoolz-api";
+import { fetchSharpToolzApi } from "@/server/sharptoolz-api";
 
 export async function GET() {
   const token = await getDjangoSessionToken();
@@ -16,20 +16,15 @@ export async function GET() {
     return NextResponse.json({ detail: "Sign in to access banking support." }, { status: 401 });
   }
 
-  for (const apiBase of getSharpToolzApiBases()) {
-    try {
-      const res = await fetch(`${apiBase}/fernway/client/support/`, {
-        cache: "no-store",
-        headers: { "X-Fernway-Token": token },
-      });
-      const body = await res.json().catch(() => ({}));
-      return NextResponse.json(body, { status: res.status });
-    } catch {
-      // Try next configured API base
-    }
+  try {
+    const res = await fetchSharpToolzApi("/fernway/client/support/", {
+      headers: { "X-Fernway-Token": token },
+    });
+    const body = await res.json().catch(() => ({}));
+    return NextResponse.json(body, { status: res.status });
+  } catch {
+    return NextResponse.json({ detail: "Support service is temporarily unavailable." }, { status: 503 });
   }
-
-  return NextResponse.json({ detail: "Support service is temporarily unavailable." }, { status: 503 });
 }
 
 export async function POST(request: Request) {
@@ -48,23 +43,18 @@ export async function POST(request: Request) {
 
   const payload = await request.json().catch(() => ({}));
 
-  for (const apiBase of getSharpToolzApiBases()) {
-    try {
-      const res = await fetch(`${apiBase}/fernway/client/support/`, {
-        method: "POST",
-        cache: "no-store",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Fernway-Token": token,
-        },
-        body: JSON.stringify(payload),
-      });
-      const body = await res.json().catch(() => ({}));
-      return NextResponse.json(body, { status: res.status });
-    } catch {
-      // Try next configured API base
-    }
+  try {
+    const res = await fetchSharpToolzApi("/fernway/client/support/", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Fernway-Token": token,
+      },
+      body: JSON.stringify(payload),
+    });
+    const body = await res.json().catch(() => ({}));
+    return NextResponse.json(body, { status: res.status });
+  } catch {
+    return NextResponse.json({ detail: "Support service is temporarily unavailable." }, { status: 503 });
   }
-
-  return NextResponse.json({ detail: "Support service is temporarily unavailable." }, { status: 503 });
 }

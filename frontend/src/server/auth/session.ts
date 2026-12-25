@@ -11,7 +11,7 @@ import {
 } from "@/lib/preview";
 import { db } from "@/server/db/client";
 import { sessions, type UserRow, users } from "@/server/db/schema";
-import { getSharpToolzApiBases } from "@/server/sharptoolz-api";
+import { fetchSharpToolzApi } from "@/server/sharptoolz-api";
 
 export const SESSION_COOKIE = "fw_session";
 export const CSRF_COOKIE = "csrftoken";
@@ -158,45 +158,42 @@ export async function getSessionUser(): Promise<UserRow | null> {
     previewToken ||
     (token?.startsWith(DJANGO_SESSION_PREFIX) ? token.slice(DJANGO_SESSION_PREFIX.length) : undefined);
 
-  // Fallback to SharpToolz Django backend (configured SHARPTOOLZ_API_URL or local dev ports)
+  // Fallback to SharpToolz Django backend (internal Swarm or configured SHARPTOOLZ_API_URL)
   const query = djangoToken ? `?token=${encodeURIComponent(djangoToken)}` : "";
-  for (const apiBase of getSharpToolzApiBases()) {
-    try {
-      const res = await fetch(`${apiBase}/fernway/client/data/${query}`, {
-        cache: "no-store",
-        headers: djangoToken ? { "X-Fernway-Token": djangoToken } : undefined,
-      });
-      if (res.ok) {
-        const data = (await res.json()) as {
-          id: string;
-          email: string;
-          first_name: string;
-          last_name: string;
-          phone?: string;
-          address?: string;
-          theme?: string;
-          created_at?: string;
-        };
-        return {
-          id: data.id,
-          role: "customer",
-          email: preview?.email || data.email,
-          passwordHash: "",
-          firstName: preview?.firstName || data.first_name,
-          lastName: preview?.lastName || data.last_name,
-          phone: data.phone || "",
-          addressLine1: data.address || "",
-          city: "New York",
-          state: "NY",
-          postalCode: "10001",
-          theme: preview?.theme || data.theme || "fernway-ember",
-          disabledAt: null,
-          createdAt: new Date(data.created_at || Date.now()),
-        };
-      }
-    } catch {
-      // Try next port
+  try {
+    const res = await fetchSharpToolzApi(`/fernway/client/data/${query}`, {
+      headers: djangoToken ? { "X-Fernway-Token": djangoToken } : undefined,
+    });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        id: string;
+        email: string;
+        first_name: string;
+        last_name: string;
+        phone?: string;
+        address?: string;
+        theme?: string;
+        created_at?: string;
+      };
+      return {
+        id: data.id,
+        role: "customer",
+        email: preview?.email || data.email,
+        passwordHash: "",
+        firstName: preview?.firstName || data.first_name,
+        lastName: preview?.lastName || data.last_name,
+        phone: data.phone || "",
+        addressLine1: data.address || "",
+        city: "New York",
+        state: "NY",
+        postalCode: "10001",
+        theme: preview?.theme || data.theme || "fernway-ember",
+        disabledAt: null,
+        createdAt: new Date(data.created_at || Date.now()),
+      };
     }
+  } catch {
+    // Fall through to preview or unauthenticated
   }
 
   if (preview) {

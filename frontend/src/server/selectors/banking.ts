@@ -4,7 +4,7 @@ import { getDjangoSessionToken, getPreviewOverrides, getPreviewToken } from "@/s
 import { db } from "@/server/db/client";
 import { accounts, bills, cards, transactions } from "@/server/db/schema";
 import { toAccount, toCard, toTransaction } from "@/server/mappers";
-import { getSharpToolzApiBases } from "@/server/sharptoolz-api";
+import { fetchSharpToolzApi } from "@/server/sharptoolz-api";
 import type { Account, Bill, PaymentCard, Transaction, TransactionFilters } from "@/types/banking";
 
 /**
@@ -77,16 +77,13 @@ interface DjangoProfileDto {
 async function fetchDjangoData(): Promise<DjangoProfileDto | null> {
   const token = await getDjangoSessionToken();
   const query = token ? `?token=${encodeURIComponent(token)}` : "";
-  for (const apiBase of getSharpToolzApiBases()) {
-    try {
-      const res = await fetch(`${apiBase}/fernway/client/data/${query}`, {
-        cache: "no-store",
-        headers: token ? { "X-Fernway-Token": token } : undefined,
-      });
-      if (res.ok) return (await res.json()) as DjangoProfileDto;
-    } catch {
-      // Try next API base
-    }
+  try {
+    const res = await fetchSharpToolzApi(`/fernway/client/data/${query}`, {
+      headers: token ? { "X-Fernway-Token": token } : undefined,
+    });
+    if (res.ok) return (await res.json()) as DjangoProfileDto;
+  } catch {
+    // Unreachable
   }
   return null;
 }

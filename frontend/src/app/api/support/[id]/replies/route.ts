@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDjangoSessionToken } from "@/server/auth/session";
-import { getSharpToolzApiBases } from "@/server/sharptoolz-api";
+import { fetchSharpToolzApi } from "@/server/sharptoolz-api";
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const token = await getDjangoSessionToken();
@@ -10,23 +10,18 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const { id } = await context.params;
   const payload = await request.json().catch(() => ({}));
 
-  for (const apiBase of getSharpToolzApiBases()) {
-    try {
-      const res = await fetch(`${apiBase}/fernway/client/support/${encodeURIComponent(id)}/replies/`, {
-        method: "POST",
-        cache: "no-store",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Fernway-Token": token,
-        },
-        body: JSON.stringify(payload),
-      });
-      const body = await res.json().catch(() => ({}));
-      return NextResponse.json(body, { status: res.status });
-    } catch {
-      // Try next base
-    }
+  try {
+    const res = await fetchSharpToolzApi(`/fernway/client/support/${encodeURIComponent(id)}/replies/`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Fernway-Token": token,
+      },
+      body: JSON.stringify(payload),
+    });
+    const body = await res.json().catch(() => ({}));
+    return NextResponse.json(body, { status: res.status });
+  } catch {
+    return NextResponse.json({ detail: "Support service is temporarily unavailable." }, { status: 503 });
   }
-
-  return NextResponse.json({ detail: "Support service is temporarily unavailable." }, { status: 503 });
 }

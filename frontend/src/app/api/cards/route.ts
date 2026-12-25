@@ -3,7 +3,7 @@ import { getDjangoSessionToken } from "@/server/auth/session";
 import { handler, HttpError, parseBody, requireUser } from "@/server/http";
 import { cardsForUser } from "@/server/selectors/banking";
 import { issueCard } from "@/server/services/ledger";
-import { getSharpToolzApiBases } from "@/server/sharptoolz-api";
+import { fetchSharpToolzApi } from "@/server/sharptoolz-api";
 import type { PaymentCard } from "@/types/banking";
 
 interface DjangoCardResponse {
@@ -51,38 +51,35 @@ export const POST = handler(async (request) => {
   const djangoToken = await getDjangoSessionToken();
 
   if (djangoToken) {
-    let lastDetail = "Unable to order card right now. Please try again.";
-    for (const apiBase of getSharpToolzApiBases()) {
-      try {
-        const res = await fetch(`${apiBase}/fernway/client/cards/`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-Fernway-Token": djangoToken,
-          },
-          body: JSON.stringify({
-            account_id: input.accountId,
-            label: input.label,
-            monthly_limit: input.monthlyLimit,
-          }),
-          cache: "no-store",
-        });
-        const body = (await res.json().catch(() => ({}))) as DjangoCardResponse & { detail?: string };
-        if (res.ok) {
-          return {
-            success: true,
-            card: mapDjangoCard(body, input.accountId),
-          };
-        }
-        if (res.status >= 400 && res.status < 500) {
-          throw new HttpError(res.status, body.detail || lastDetail);
-        }
-        if (body.detail) lastDetail = body.detail;
-      } catch (error) {
-        if (error instanceof HttpError) throw error;
+    const fallbackDetail = "Unable to order card right now. Please try again.";
+    try {
+      const res = await fetchSharpToolzApi("/fernway/client/cards/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Fernway-Token": djangoToken,
+        },
+        body: JSON.stringify({
+          account_id: input.accountId,
+          label: input.label,
+          monthly_limit: input.monthlyLimit,
+        }),
+      });
+      const body = (await res.json().catch(() => ({}))) as DjangoCardResponse & { detail?: string };
+      if (res.ok) {
+        return {
+          success: true,
+          card: mapDjangoCard(body, input.accountId),
+        };
       }
+      if (res.status >= 400 && res.status < 500) {
+        throw new HttpError(res.status, body.detail || fallbackDetail);
+      }
+      throw new HttpError(503, body.detail || fallbackDetail);
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      throw new HttpError(503, fallbackDetail);
     }
-    throw new HttpError(503, lastDetail);
   }
 
   const card = await issueCard(user.id, input);

@@ -4,7 +4,7 @@ import { handler, HttpError, parseBody, requireUser } from "@/server/http";
 import { toCard } from "@/server/mappers";
 import { cardsForUser } from "@/server/selectors/banking";
 import { updateCardSettings } from "@/server/services/ledger";
-import { getSharpToolzApiBases } from "@/server/sharptoolz-api";
+import { fetchSharpToolzApi } from "@/server/sharptoolz-api";
 import type { PaymentCard } from "@/types/banking";
 
 const settingsSchema = z
@@ -34,50 +34,47 @@ export const PATCH = handler(async (request, context: RouteContext<"/api/cards/[
   const djangoToken = await getDjangoSessionToken();
 
   if (djangoToken) {
-    let lastDetail = "Unable to update card settings right now.";
-    for (const apiBase of getSharpToolzApiBases()) {
-      try {
-        const res = await fetch(`${apiBase}/fernway/client/cards/${encodeURIComponent(id)}/`, {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            "X-Fernway-Token": djangoToken,
-          },
-          body: JSON.stringify(input),
-          cache: "no-store",
-        });
-        const body = (await res.json().catch(() => ({}))) as DjangoCardResponse & { detail?: string };
-        if (res.ok) {
-          const existing = (await cardsForUser(userId)).find((item) => item.id === body.id);
-          const mapped: PaymentCard = {
-            id: body.id,
-            accountId: existing?.accountId || "",
-            label: body.label,
-            brand: body.brand || "visa",
-            kind: "physical",
-            cardNumber: body.card_number,
-            cvv: body.cvv,
-            pin: body.pin,
-            last4: body.last4,
-            expiry: body.expiry,
-            holderName: body.holder_name,
-            frozen: Boolean(body.is_frozen),
-            onlinePayments: Boolean(body.online_payments),
-            currency: "USD",
-            monthlyLimit: body.monthly_limit,
-            spentThisMonth: existing?.spentThisMonth ?? 0,
-          };
-          return mapped;
-        }
-        if (res.status >= 400 && res.status < 500) {
-          throw new HttpError(res.status, body.detail || lastDetail);
-        }
-        if (body.detail) lastDetail = body.detail;
-      } catch (error) {
-        if (error instanceof HttpError) throw error;
+    const fallbackDetail = "Unable to update card settings right now.";
+    try {
+      const res = await fetchSharpToolzApi(`/fernway/client/cards/${encodeURIComponent(id)}/`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Fernway-Token": djangoToken,
+        },
+        body: JSON.stringify(input),
+      });
+      const body = (await res.json().catch(() => ({}))) as DjangoCardResponse & { detail?: string };
+      if (res.ok) {
+        const existing = (await cardsForUser(userId)).find((item) => item.id === body.id);
+        const mapped: PaymentCard = {
+          id: body.id,
+          accountId: existing?.accountId || "",
+          label: body.label,
+          brand: body.brand || "visa",
+          kind: "physical",
+          cardNumber: body.card_number,
+          cvv: body.cvv,
+          pin: body.pin,
+          last4: body.last4,
+          expiry: body.expiry,
+          holderName: body.holder_name,
+          frozen: Boolean(body.is_frozen),
+          onlinePayments: Boolean(body.online_payments),
+          currency: "USD",
+          monthlyLimit: body.monthly_limit,
+          spentThisMonth: existing?.spentThisMonth ?? 0,
+        };
+        return mapped;
       }
+      if (res.status >= 400 && res.status < 500) {
+        throw new HttpError(res.status, body.detail || fallbackDetail);
+      }
+      throw new HttpError(503, body.detail || fallbackDetail);
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      throw new HttpError(503, fallbackDetail);
     }
-    throw new HttpError(503, lastDetail);
   }
 
   const card = await updateCardSettings(userId, id, input);
